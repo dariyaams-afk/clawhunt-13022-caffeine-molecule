@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c111c">
+  <title>咖啡因 · MolScope 分子结构实验室</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#atom-list-heading">跳到原子索引</a>
+<header class="mast">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
+      <path d="M17 3 30 10.5v15L17 33 4 25.5v-15Z M4 25.5l13-7.6 13 7.6 M17 18V3" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linejoin="round"/>
+      <g fill="currentColor"><circle cx="17" cy="4" r="3.8"/><circle cx="30" cy="25.5" r="3.8"/><circle cx="4" cy="25.5" r="3.8"/></g>
+      <circle cx="17" cy="18" r="4.2" fill="#ecffff"/>
+    </svg>
+    MolScope
+  </div>
+  <span class="brand-sub">分子结构实验室</span>
+  <nav aria-label="工具">
+    <button id="help" aria-label="操作指南" aria-haspopup="dialog" title="操作指南" data-icon="help"><span>操作指南</span></button>
+    <button id="export" data-icon="download" aria-label="导出图像 PNG" title="保存当前分子视图为 PNG"><span>导出图像</span></button>
+  </nav>
+</header>
+<main>
+  <section class="viewer" id="viewer" tabindex="-1" aria-labelledby="title">
+    <div class="view-head">
+      <div class="title-block">
+        <h1 id="title"><span id="name"></span><span id="english" lang="en"></span></h1>
+        <div class="subline"><span id="stat-formula" aria-label="分子式"></span><span id="systematic"></span></div>
+      </div>
+      <div class="modes" role="group" aria-label="显示模式">
+        <button data-mode="ball-stick" aria-pressed="true" data-icon="ball" aria-label="球棍模型">球棍</button>
+        <button data-mode="spacefill" aria-pressed="false" data-icon="space">空间填充</button>
+        <button data-mode="stick" aria-pressed="false" data-icon="stick" aria-label="棍状模型">棍状</button>
+      </div>
+    </div>
+    <canvas id="stage" tabindex="0" role="img" aria-label="咖啡因三维模型。拖拽旋转，点选原子，双击开始测距。聚焦后用方向键旋转，加减号缩放，0 复位。可用原子索引代替点选。">请用下方原子索引浏览结构。</canvas>
+    <div class="zoom" role="group" aria-label="视图缩放">
+      <button id="zoom-in" title="放大 (+)" aria-label="放大" data-icon="plus"></button>
+      <output id="zoom-level" aria-label="缩放比例">100%</output>
+      <button id="zoom-out" title="缩小 (−)" aria-label="缩小" data-icon="minus"></button>
+      <button id="reset-view" title="重置视角 (0)" aria-label="重置视角" data-icon="reset"></button>
+    </div>
+    <div class="dock">
+      <div id="measure-box" hidden>
+        <span id="measure-readout"></span>
+        <div class="examples" role="group" aria-label="测距示例">
+          <button data-pair="6,14">C6=O14</button>
+          <button data-pair="13,14">O13···O14</button>
+          <button id="clear-measure" aria-label="清除测量选点" title="清除测量选点" data-icon="clear"></button>
+        </div>
+      </div>
+      <div class="toolbar" role="group" aria-label="模型工具">
+        <button id="toggle-rotate" aria-pressed="false" title="自动旋转" data-icon="play">自动旋转</button>
+        <button id="toggle-labels" aria-pressed="false" title="原子标签" data-icon="tag">原子标签</button>
+        <button id="toggle-measure" aria-pressed="false" title="测量模式" data-icon="ruler" aria-label="测量模式">测距</button>
+        <span class="bar"></span>
+        <button id="focus" title="专注视图" aria-label="专注视图" aria-pressed="false" data-icon="focus"></button>
+      </div>
+      <div class="hint" id="hint">
+        <span data-icon="drag">拖拽旋转</span>
+        <span data-icon="wheel">滚轮缩放</span>
+        <span data-icon="cursor">点击查看原子</span>
+      </div>
+      <p id="feedback" hidden></p>
+    </div>
+    <canvas id="axis" width="84" height="84" aria-hidden="true"></canvas>
+    <div id="tooltip" aria-hidden="true" hidden></div>
+    <p id="live" class="sr" aria-live="polite" aria-atomic="true"></p>
+    <noscript>需要启用 JavaScript 才能浏览三维模型。</noscript>
+  </section>
+  <div id="mobile-tools"><span id="mobile-state">点选原子，查看下方详情</span><a href="#atom-list-heading">原子索引 ↓</a></div>
+  <aside aria-label="分子信息">
+    <section class="overview">
+      <div class="section-head">
+        <h2 data-icon="layers">分子概览</h2>
+        <button class="text-btn" id="about" aria-haspopup="dialog" data-icon="info">模型说明</button>
+      </div>
+      <dl class="stats">
+        <div><dt>摩尔质量 <small>/ g·mol⁻¹</small></dt><dd id="stat-mass"></dd></div>
+        <div><dt>原子总数</dt><dd id="stat-atoms"></dd></div>
+        <div><dt>化学键</dt><dd id="stat-bonds"></dd></div>
+      </dl>
+      <div class="composition" aria-hidden="true"></div>
+      <ul id="legend" aria-label="元素组成"></ul>
+    </section>
+    <section class="structure">
+      <div class="section-head">
+        <h2 data-icon="ring" id="structure-heading">结构解析</h2>
+        <button id="clear-selection" class="text-btn" data-icon="close" hidden>取消选择</button>
+        <span id="structure-hint">二维结构式</span>
+      </div>
+      <div id="diagram"></div>
+      <div id="topics" role="group" aria-label="结构观察">
+        <button data-group="rings" aria-pressed="false">稠合双环</button>
+        <button data-group="carbonyl" aria-pressed="false">羰基 <span>×2</span></button>
+        <button data-group="methyl" aria-pressed="false">甲基 <span>×3</span></button>
+      </div>
+      <p id="insight"></p>
+      <div id="atom-info" hidden></div>
+    </section>
+    <section class="index">
+      <div class="section-head">
+        <h2 id="atom-list-heading" tabindex="-1" data-icon="grid">原子索引</h2>
+        <span id="index-hint">按模型编号排列</span>
+      </div>
+      <div id="mobile-result"></div>
+      <div id="atom-list" role="group" aria-label="全部原子"></div>
+      <a class="mobile-return" href="#viewer">返回模型 ↑</a>
+    </section>
+    <footer data-icon="info">坐标为教学近似值，非实验测定数据。不得用于科研定量或医疗判断，不构成健康或用药建议。</footer>
+  </aside>
+</main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <form method="dialog"><button title="关闭" aria-label="关闭" data-icon="close" autofocus></button></form>
+  <section id="guide-content">
+    <h2 id="guide-title">操作指南</h2>
+    <dl>
+      <dt>改变视角</dt><dd>拖动模型旋转，滚轮或双指捏合缩放。手动旋转、点选或测距会暂停自转。放大后可按住 Shift 拖动或用双指平移。</dd>
+      <dt>查找原子</dt><dd>点击球体、二维结构式中的原子或原子索引。结构式中的 H₃C 或 CH₃ 代表整个甲基，点击定位到甲基碳。可用相邻原子按钮沿化学键逐个查看。</dd>
+      <dt>测量空间距离</dt><dd>双击原子，或开启测距并依次选择两个原子。读数来自模型坐标，转动视角不会改变它。测完再点可开始下一组。</dd>
+      <dt>键盘操作</dt><dd>Tab 移动焦点，Enter 或空格操作按钮。聚焦画布后用方向键旋转，Shift 加方向键平移，+ / − 缩放，0 复位。Esc 退出当前工具或专注视图。</dd>
+      <dt>保存图像</dt><dd>导出包含当前视角、标注和教学声明的 PNG。专注视图可暂时收起右侧面板。</dd>
+    </dl>
+  </section>
+  <section id="about-content" hidden>
+    <h2 id="about-title">关于教学模型</h2>
+    <p id="model-note"></p>
+    <p>模型用规则六边形与五边形共用一条边来表示稠合双环。环内相邻原子的间距统一取 1.40 Å，羰基取 1.23 Å，氮与甲基碳取 1.47 Å，碳氢键取 1.09 Å。</p>
+    <p>双线是简化的键级标记。模型不反映实际电子离域，也不能据此推断真实分子的精确键长。C10 至 H24 为本模型编号。二维图按骨架式省略环碳和碳上的隐含氢。</p>
+    <p>摩尔质量由原子量求和。球棍与空间填充按范德华半径缩放，球体在屏幕上的大小不能用来测量键长。1 Å 等于 0.1 nm。</p>
+    <p>仅供结构教学，不构成健康或用药建议。</p>
+  </section>
+</dialog>
+</body>
+</html>
